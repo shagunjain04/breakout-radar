@@ -2,12 +2,12 @@
   "charts": {
     "top-free": {
       "apps": 100,
-      "captured_at_utc": "2026-12-22T16:06:38Z",
+      "captured_at_utc": "2026-12-22T16:37:54Z",
       "source": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps.json"
     },
     "top-paid": {
       "apps": 98,
-      "captured_at_utc": "2026-12-22T16:06:39Z",
+      "captured_at_utc": "2026-12-22T16:37:55Z",
       "source": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-paid/100/apps.json"
     }
   },
