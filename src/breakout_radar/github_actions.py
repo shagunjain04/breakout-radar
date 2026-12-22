@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from breakout_radar.models import EnrichmentOutcome, EnrichmentStatus, RunReport
+from breakout_radar.radar import chart_label
 
 PACKAGE_LOGGER = "breakout_radar"
 
@@ -55,6 +56,16 @@ def render_summary(report: RunReport) -> str:
     lines.append("")
     if report.enrichment is not None:
         lines.append(_describe_enrichment(report.enrichment))
+    if report.radar is not None:
+        lines += [
+            "",
+            f"**Radar.** {report.radar.headline} The full report is `{report.radar.report.as_posix()}`.",
+        ]
+        lines += [
+            f"- {pick.name} ({chart_label(pick.chart)} #{pick.rank}): {', '.join(pick.reasons)}"
+            for pick in report.radar.picks[:3]
+        ]
+        lines.append("")
     if report.tables is not None:
         tables = report.tables
         lines.append(

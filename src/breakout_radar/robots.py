@@ -123,10 +123,10 @@ class RobotsPolicy:
         self._client = client
         self._product_token = product_token
         self._cache: dict[str, RobotsRules | None] = {}
+        self._failures: dict[str, str] = {}
 
     def check(self, url: str) -> RobotsVerdict:
-        parts = urlsplit(url)
-        origin = f"{parts.scheme}://{parts.netloc}"
+        origin = _origin(url)
         if origin not in self._cache:
             self._cache[origin] = self._load(origin)
         rules = self._cache[origin]
@@ -134,11 +134,18 @@ class RobotsPolicy:
             return RobotsVerdict.UNKNOWN
         return RobotsVerdict.ALLOWED if rules.allows(url) else RobotsVerdict.DISALLOWED
 
+    def explain(self, url: str) -> str:
+        """Return the reason for this URL's verdict, including why a robots file was unreadable."""
+        verdict = self.check(url)
+        failure = self._failures.get(_origin(url))
+        return f"{verdict.explain(url)}: {failure}" if failure else verdict.explain(url)
+
     def _load(self, origin: str) -> RobotsRules | None:
         url = f"{origin}/robots.txt"
         try:
             response = self._client.get(url)
         except FetchError as err:
+            self._failures[origin] = str(err)
             LOG.warning("Could not read %s, so that host is off limits for this run: %s", url, err)
             return None
         if response.status == 200:
@@ -147,7 +154,13 @@ class RobotsPolicy:
         if 400 <= response.status < 500:
             # RFC 9309 treats a missing or unavailable robots.txt as allowing access.
             return RobotsRules(allow_all=True)
+        self._failures[origin] = f"robots.txt answered with HTTP {response.status}"
         LOG.warning(
             "Unexpected HTTP %s for %s, so that host is off limits for this run", response.status, url
         )
         return None
+
+
+def _origin(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}"

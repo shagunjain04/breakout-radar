@@ -46,13 +46,16 @@ class EndToEndTests(DataDirTestCase):
         metric_keys = {(r["date_ist"], r["country"], r["app_id"]) for r in metrics}
         self.assertEqual(chart_keys - metric_keys, {("2026-12-22", "in", "6600000007")})
         self.assertTrue(all("?" not in row["url"] for row in metrics))
-        self.assertIn(
-            "Facts are saved for 199 of 200 apps charting today.", summary.read_text(encoding="utf-8")
-        )
+        text = summary.read_text(encoding="utf-8")
+        self.assertIn("Facts are saved for 199 of 200 apps charting today.", text)
+        self.assertIn("**Radar.** First capture of 200 charted apps, including", text)
+        self.assertTrue((self.tmp / "reports" / "2026-12-22.md").exists())
+        self.assertTrue((self.tmp / "reports" / "README.md").exists())
+        self.assertEqual(len(self.rows(self.layout.root / "apps.csv")), 2 * CHART_SIZE)
 
     def test_requests_are_polite_and_identified(self) -> None:
         _, apple, _ = self.run_cli()
-        self.assertEqual(len(apple.requests_to("lookup", "/lookup?")), 4)
+        self.assertEqual(len(apple.requests_to("lookup", "/lookup?")), 2)
         self.assertEqual(apple.requests_to("feed-fallback"), [])
         self.assertTrue(all(r.user_agent.endswith("(+https://github.com/me/r)") for r in apple.requests))
 

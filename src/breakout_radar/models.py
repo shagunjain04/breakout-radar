@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 from enum import StrEnum
+from pathlib import Path
 from typing import Any
 
 
@@ -58,6 +59,27 @@ class TableStats:
 
 
 @dataclass(frozen=True)
+class Pick:
+    """An app worth a look, with every signal that fired for it."""
+
+    app_id: str
+    name: str
+    url: str
+    chart: str
+    rank: int
+    reasons: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class RadarSummary:
+    """What the run report needs to know about the radar for the latest day."""
+
+    headline: str
+    report: Path
+    picks: tuple[Pick, ...]
+
+
+@dataclass(frozen=True)
 class RunReport:
     """The result of one snapshot run, used for the exit code and for reporting."""
 
@@ -66,6 +88,7 @@ class RunReport:
     charts: tuple[ChartOutcome, ...]
     enrichment: EnrichmentOutcome | None
     tables: TableStats | None
+    radar: RadarSummary | None = None
 
     @property
     def missing_charts(self) -> tuple[str, ...]:
@@ -73,5 +96,6 @@ class RunReport:
 
     @property
     def exit_code(self) -> int:
-        """Return 0 only when every chart is saved and the tables were rebuilt."""
-        return 0 if not self.missing_charts and self.tables is not None else 1
+        """Return 0 only when every chart is saved and the tables and radar were rebuilt."""
+        healthy = not self.missing_charts and self.tables is not None and self.radar is not None
+        return 0 if healthy else 1

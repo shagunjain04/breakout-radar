@@ -159,6 +159,18 @@ class RobotsPolicyTests(QuietTestCase):
         policy = RobotsPolicy(FakeClient(lambda url: ok(body)), PRODUCT_TOKEN)
         self.assertIs(policy.check("https://x.test/a"), RobotsVerdict.ALLOWED)
 
+    def test_policy_explains_why_a_host_is_off_limits(self) -> None:
+        def handler(url: str) -> Response:
+            raise FetchError("Python could not verify the TLS certificate for down.test")
+
+        explanation = RobotsPolicy(FakeClient(handler), PRODUCT_TOKEN).explain("https://down.test/feed")
+        self.assertIn("could not be read", explanation)
+        self.assertIn("TLS certificate", explanation)
+        allowed = RobotsPolicy(FakeClient(lambda url: ok(OPEN_ROBOTS)), PRODUCT_TOKEN).explain(
+            "https://x.test/a"
+        )
+        self.assertEqual(allowed, "robots.txt allows https://x.test/a")
+
     def test_explanations_name_the_url(self) -> None:
         url = "https://x.test/a"
         self.assertIn("disallows", RobotsVerdict.DISALLOWED.explain(url))

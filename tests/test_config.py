@@ -1,9 +1,14 @@
 """Tests for settings validation and time helpers."""
 
+import importlib
+import sys
 import unittest
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+from unittest import mock
 
+import breakout_radar
 from breakout_radar import __version__
 from breakout_radar.config import Settings, validate_chart, validate_country, validate_origin
 from breakout_radar.timeutils import ist_date, utc_now, utc_stamp
@@ -44,16 +49,30 @@ class SettingsTests(unittest.TestCase):
             "bad host": {"feed_hosts": ("file:///tmp",)},
             "bad lookup base": {"lookup_base": "https://x.test/lookup"},
             "zero batch": {"lookup_batch_size": 0},
-            "negative wait": {"lookup_pause_seconds": -1.0},
+            "zero rate": {"lookup_calls_per_minute": 0.0},
+            "negative wait": {"rate_limit_wait_seconds": -1.0},
+            "zero burst": {"lookup_burst": 0},
         }
         for name, overrides in cases.items():
             with self.subTest(case=name), self.assertRaises(ValueError):
                 Settings(**overrides)
 
+    def test_reports_sit_next_to_the_data_folder_by_default(self) -> None:
+        self.assertEqual(Settings(data_dir=Path("/tmp/x/data")).reports_path, Path("/tmp/x/reports"))
+        self.assertEqual(Settings(reports_dir=Path("/elsewhere")).reports_path, Path("/elsewhere"))
+
     def test_user_agent_names_the_project_and_contact(self) -> None:
         self.assertEqual(Settings().user_agent, f"breakout-radar/{__version__}")
         with_contact = Settings(contact="https://github.com/me/r")
         self.assertEqual(with_contact.user_agent, f"breakout-radar/{__version__} (+https://github.com/me/r)")
+
+
+class VersionGuardTests(unittest.TestCase):
+    def test_old_python_gets_a_clear_message(self) -> None:
+        with mock.patch.object(sys, "version_info", (3, 9, 6)), self.assertRaises(SystemExit) as caught:
+            importlib.reload(breakout_radar)
+        self.assertIn("needs Python 3.11 or newer, but this is Python 3.9", str(caught.exception))
+        importlib.reload(breakout_radar)
 
 
 class TimeTests(unittest.TestCase):

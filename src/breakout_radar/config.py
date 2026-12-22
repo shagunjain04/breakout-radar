@@ -57,6 +57,7 @@ class Settings:
     """Everything one run needs. Invalid values raise ValueError on construction."""
 
     data_dir: Path = Path("data")
+    reports_dir: Path | None = None
     country: str = "in"
     charts: tuple[str, ...] = DEFAULT_CHARTS
     limit: int = 100
@@ -65,10 +66,11 @@ class Settings:
     feed_hosts: tuple[str, ...] = DEFAULT_FEED_HOSTS
     lookup_base: str = DEFAULT_LOOKUP_BASE
     contact: str | None = None
-    # Apple documents roughly 20 Search API calls per minute. Batches of 50 IDs with a
-    # 4-second pause keep a full day of enrichment to a handful of polite calls.
-    lookup_batch_size: int = 50
-    lookup_pause_seconds: float = 4.0
+    # Apple documents roughly 20 Search API calls per minute. Batches of 100 IDs mean a
+    # normal day needs two calls, which the burst allowance sends without waiting.
+    lookup_batch_size: int = 100
+    lookup_calls_per_minute: float = 20.0
+    lookup_burst: int = 5
     rate_limit_wait_seconds: float = 60.0
 
     def __post_init__(self) -> None:
@@ -86,10 +88,20 @@ class Settings:
         for host in self.feed_hosts:
             validate_origin(host)
         validate_origin(self.lookup_base)
-        if self.lookup_batch_size < 1:
-            raise ValueError("lookup_batch_size must be at least 1")
-        if self.lookup_pause_seconds < 0 or self.rate_limit_wait_seconds < 0:
-            raise ValueError("wait times cannot be negative")
+        if self.lookup_batch_size < 1 or self.lookup_burst < 1:
+            raise ValueError("lookup_batch_size and lookup_burst must be at least 1")
+        if self.lookup_calls_per_minute <= 0 or self.rate_limit_wait_seconds < 0:
+            raise ValueError("the Lookup rate must be positive and waits cannot be negative")
+
+    @property
+    def reports_path(self) -> Path:
+        """Reports live next to the data folder unless a folder is set explicitly."""
+        return self.reports_dir if self.reports_dir is not None else self.data_dir.parent / "reports"
+
+    @property
+    def watchlist_path(self) -> Path:
+        """The optional watchlist lives next to the data folder, as watchlist.csv."""
+        return self.data_dir.parent / "watchlist.csv"
 
     @property
     def user_agent(self) -> str:

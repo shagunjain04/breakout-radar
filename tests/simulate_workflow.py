@@ -227,13 +227,13 @@ def shift_history_back_one_day(work: Path, today: str) -> str:
             )
     # Rebuild the tables so the moved history is as consistent as a real one would be.
     subprocess.run(
-        [sys.executable, "-m", "breakout_radar", "--rebuild-only"],
+        [sys.executable, "-m", "breakout_radar", "rebuild"],
         cwd=work,
         env={"PATH": "/usr/bin:/bin", "PYTHONPATH": "src", "LANG": "C.UTF-8"},
         capture_output=True,
         check=True,
     )
-    git(work, "add", "--all", "data")
+    git(work, "add", "--all", "data", "reports")
     git(work, "commit", "--quiet", "--message", "Simulation: move the first snapshot back one day")
     git(work, "push", "--quiet", "origin", "main")
     return yesterday
@@ -297,9 +297,23 @@ class Simulation:
         )
         self.check(
             name,
-            "Lookup runs in 4 polite batches of 50",
-            len(self.apple.requests_to("lookup", "/lookup?")) == 4,
+            "Lookup needs just 2 calls of 100 apps",
+            len(self.apple.requests_to("lookup", "/lookup?")) == 2,
         )
+        self.check(name, "the run finishes in under 5 seconds", result.seconds < 5)
+        reports = self.work / "reports"
+        published = all((reports / file).exists() for file in (f"{self.today}.md", "README.md"))
+        self.check(name, "the radar report and index are published", published)
+        first_report = (reports / f"{self.today}.md").read_text(encoding="utf-8")
+        self.check(
+            name,
+            "the report maps Indian private companies",
+            "## Indian private companies on the charts" in first_report,
+        )
+        registry = read_rows(self.work / "data" / "apps.csv")
+        self.check(name, "the app registry lists all 200 apps", len(registry) == 2 * CHART_SIZE)
+        committed = git(self.remote, "show", "--stat", "--format=", "main")
+        self.check(name, "the commit carries the reports too", f"reports/{self.today}.md" in committed)
         self.check(name, "the fallback host is never contacted", not self.apple.requests_to("feed-fallback"))
         self.check(
             name,
@@ -402,6 +416,17 @@ class Simulation:
             name, "three new apps per chart are flagged", "first time in this history: 6" in result.summary
         )
         self.check(name, "rating counts form a daily series", len(set(counts.values())) == 2)
+        report = (self.work / "reports" / f"{self.today}.md").read_text(encoding="utf-8")
+        newcomers = report.split("## New to the charts", 1)[-1].split("## ", 1)[0]
+        self.check(name, "the report names all six newcomers", newcomers.count("| [") == 6)
+        self.check(
+            name,
+            "the report opens with the headline",
+            "6 apps entered the charts for the first time" in report,
+        )
+        index = (self.work / "reports" / "README.md").read_text(encoding="utf-8")
+        newest_first = index.index(f"{self.today}.md") < index.index(f"{self.yesterday}.md")
+        self.check(name, "the index lists both days, newest first", newest_first)
 
     def data_quality(self) -> None:
         name = "Final data quality"
@@ -476,6 +501,13 @@ def joined_sample(work: Path, date: str, size: int = 5) -> str:
     return "\n".join(lines)
 
 
+def worth_a_look(work: Path, date: str, rows: int = 5) -> str:
+    """Return the shortlist table from a day's report, as its Markdown source."""
+    lines = (work / "reports" / f"{date}.md").read_text(encoding="utf-8").splitlines()
+    start = lines.index("## Worth a look") + 2
+    return "\n".join(lines[start : start + 2 + rows])
+
+
 def _table(checks: list[Check]) -> str:
     width = max(len(c.scenario) for c in checks)
     lines = [f"{'Scenario':<{width}}  {'Result':<6}  Check", f"{'-' * width}  {'-' * 6}  {'-' * 50}"]
@@ -512,6 +544,8 @@ def main() -> int:
         print(f"Run times: {timings}.")
         print("\nTop of today's free chart, joined to its facts on (date_ist, country, app_id):\n")
         print(joined_sample(simulation.work, simulation.today))
+        print(f"\nThe 'Worth a look' section of reports/{simulation.today}.md:\n")
+        print(worth_a_look(simulation.work, simulation.today))
         return 0 if passed == len(simulation.checks) else 1
 
 

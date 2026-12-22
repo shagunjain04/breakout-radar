@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from breakout_radar.models import TableStats
+from breakout_radar.signals import indian_languages, indian_private_company
 from breakout_radar.sources.apple_charts import ranked_results
 from breakout_radar.storage import DataLayout, atomic_write_bytes, read_json, read_json_object
 from breakout_radar.timeutils import utc_stamp
@@ -67,7 +68,9 @@ METRIC_FIELDS = (
     ("seller_url", "sellerUrl"),
     ("url", "trackViewUrl"),
 )
-METRIC_COLUMNS = ("date_ist", "country", *(column for column, _ in METRIC_FIELDS))
+# Derived columns come last, so Apple's own fields stay together.
+DERIVED_COLUMNS = ("indian_private_company", "indian_languages", "ai_terms")
+METRIC_COLUMNS = ("date_ist", "country", *(column for column, _ in METRIC_FIELDS), *DERIVED_COLUMNS)
 
 LIST_SEPARATOR = "|"
 _DATE_PREFIX = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -162,6 +165,10 @@ def metric_row(date: str, country: str, record: Mapping[str, Any]) -> list[str]:
     """Return the CSV row for one saved Lookup record."""
     values: dict[str, object] = {"date_ist": date, "country": country}
     values.update({column: record.get(field) for column, field in METRIC_FIELDS})
+    is_indian = indian_private_company(record.get("sellerName"), record.get("artistName"))
+    values["indian_private_company"] = "yes" if is_indian else "no"
+    values["indian_languages"] = list(indian_languages(record.get("languageCodesISO2A") or []))
+    values["ai_terms"] = record.get("derivedAiTerms")
     return _render(METRIC_COLUMNS, values)
 
 

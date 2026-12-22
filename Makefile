@@ -1,38 +1,52 @@
 # Common development commands. Run `make help` to list them.
-PYTHON ?= python3
+# Every command creates .venv on first use, so no global installs are needed.
+VENV ?= .venv
+PYTHON := $(VENV)/bin/python
 export PYTHONPATH := src
 
 .DEFAULT_GOAL := help
-.PHONY: help install-dev run test coverage simulate lint format typecheck check
+.PHONY: help setup run rebuild doctor test coverage simulate lint format typecheck check clean
 
 help:  ## List the available commands
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-10s %s\n", $$1, $$2}'
 
-install-dev:  ## Install the pinned development tools
-	$(PYTHON) -m pip install --requirement requirements-dev.txt
+$(PYTHON):
+	@bash scripts/bootstrap.sh $(VENV)
 
-run:  ## Take today's snapshot
-	$(PYTHON) -m breakout_radar
+setup: $(PYTHON)  ## Create .venv with Python 3.11+ and the pinned tools
+	@$(PYTHON) --version
 
-test:  ## Run the test suite
+run: $(PYTHON)  ## Take today's snapshot and publish the radar
+	$(PYTHON) -m breakout_radar run
+
+rebuild: $(PYTHON)  ## Rebuild the tables and the radar from saved data, offline
+	$(PYTHON) -m breakout_radar rebuild
+
+doctor: $(PYTHON)  ## Check this machine and Apple's live endpoints in seconds
+	$(PYTHON) -m breakout_radar doctor
+
+test: $(PYTHON)  ## Run the test suite
 	$(PYTHON) -m unittest discover --start-directory tests --top-level-directory .
 
-coverage:  ## Run the tests and report coverage
+coverage: $(PYTHON)  ## Run the tests and report coverage
 	$(PYTHON) -m coverage run -m unittest discover --start-directory tests --top-level-directory .
 	$(PYTHON) -m coverage report
 
-simulate:  ## Replay the scheduled workflow in a controlled environment
+simulate: $(PYTHON)  ## Replay the scheduled workflow in a controlled environment
 	$(PYTHON) -m tests.simulate_workflow
 
-lint:  ## Lint and check formatting
-	ruff check .
-	ruff format --check .
+lint: $(PYTHON)  ## Lint and check formatting
+	$(PYTHON) -m ruff check .
+	$(PYTHON) -m ruff format --check .
 
-format:  ## Format the code and apply safe lint fixes
-	ruff format .
-	ruff check --fix .
+format: $(PYTHON)  ## Format the code and apply safe lint fixes
+	$(PYTHON) -m ruff format .
+	$(PYTHON) -m ruff check --fix .
 
-typecheck:  ## Type-check the source and tests
-	mypy
+typecheck: $(PYTHON)  ## Type-check the source and tests
+	$(PYTHON) -m mypy
 
 check: lint typecheck coverage simulate  ## Run every check that CI runs
+
+clean:  ## Remove the virtual environment and tool caches
+	rm -rf $(VENV) .mypy_cache .ruff_cache .coverage htmlcov

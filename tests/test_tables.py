@@ -21,7 +21,7 @@ EXPECTED_METRIC_COLUMNS = (
     "date_ist,country,app_id,name,developer,developer_id,seller,primary_genre,genres,price,currency,"
     "rating_count,avg_rating,rating_count_current_version,avg_rating_current_version,version,"
     "current_version_release_date,release_date,languages,file_size_bytes,minimum_os,"
-    "content_rating,bundle_id,seller_url,url"
+    "content_rating,bundle_id,seller_url,url,indian_private_company,indian_languages,ai_terms"
 )
 
 
@@ -126,6 +126,25 @@ class RowTests(unittest.TestCase):
         )
         self.assertEqual(row["url"], "https://apps.apple.com/in/app/sitara-learn-hindi-stories/id6501000001")
         self.assertEqual(row["seller_url"], "https://sitara.example")
+
+    def test_derived_columns_flag_indian_companies_languages_and_ai(self) -> None:
+        record = {
+            "trackId": 1,
+            "sellerName": "Sitara Labs Private Limited",
+            "languageCodesISO2A": ["EN", "TA", "HI"],
+            "derivedAiTerms": ["AI", "generative"],
+        }
+        row = as_dict(METRIC_COLUMNS, metric_row(TODAY, "in", record))
+        self.assertEqual(
+            (row["indian_private_company"], row["indian_languages"], row["ai_terms"]),
+            ("yes", "HI|TA", "AI|generative"),
+        )
+        listed = as_dict(
+            METRIC_COLUMNS, metric_row(TODAY, "in", {"trackId": 2, "sellerName": "PHONEPE LIMITED"})
+        )
+        self.assertEqual(
+            (listed["indian_private_company"], listed["indian_languages"], listed["ai_terms"]), ("no", "", "")
+        )
 
     def test_metric_row_fills_missing_fields_with_blanks(self) -> None:
         item = json.loads(fixture_bytes("apple_lookup_in.json"))["results"][1]

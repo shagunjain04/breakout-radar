@@ -3,6 +3,7 @@
 import logging
 import unittest
 from pathlib import Path
+from pathlib import Path as _Path
 from tempfile import TemporaryDirectory
 
 from breakout_radar.github_actions import ActionsFormatter, publish_report, render_summary
@@ -11,6 +12,8 @@ from breakout_radar.models import (
     ChartStatus,
     EnrichmentOutcome,
     EnrichmentStatus,
+    Pick,
+    RadarSummary,
     RunReport,
     TableStats,
 )
@@ -56,6 +59,18 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("saved facts for 99 of 100 requested apps", text)
         self.assertIn("Facts are saved for 99 of 100 apps charting today.", text)
         self.assertIn("first time in this history: 12", text)
+
+    def test_shows_the_radar_headline_and_top_picks(self) -> None:
+        picks = tuple(
+            Pick(str(n), f"App {n}", "", "top-free", n, ("New to the charts",)) for n in range(1, 5)
+        )
+        radar = RadarSummary(
+            "3 apps entered the charts for the first time.", _Path("reports/2026-12-22.md"), picks
+        )
+        text = render_summary(report(radar=radar))
+        self.assertIn("**Radar.** 3 apps entered the charts for the first time. The full report is", text)
+        self.assertIn("- App 3 (Top Free #3): New to the charts", text)
+        self.assertNotIn("App 4", text)
 
     def test_explains_skips_and_missing_tables(self) -> None:
         skipped = EnrichmentOutcome(EnrichmentStatus.SKIPPED, detail="robots.txt disallows x")

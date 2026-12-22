@@ -33,6 +33,9 @@ class SnapshotTests(DataDirTestCase):
         self.assertTrue(manifest["charts"]["top-free"]["source"].startswith(PRIMARY_HOST))
         self.assertEqual(manifest["lookup"]["status"], "ok")
         self.assertEqual(report.tables.new_apps if report.tables else None, 6)
+        self.assertIsNotNone(report.radar)
+        self.assertTrue((self.tmp / "reports" / "2026-12-22.md").exists())
+        self.assertTrue((self.layout.root / "apps.csv").exists())
 
     def test_second_run_same_day_makes_no_requests_and_changes_nothing(self) -> None:
         self.snapshot()
@@ -129,6 +132,20 @@ class SnapshotTests(DataDirTestCase):
         self.assertIsNone(report.tables)
         self.assertEqual(report.exit_code, 1)
         self.assertTrue(self.day_file("in-top-free.json").exists())
+
+    def test_publishing_failure_fails_the_run_but_keeps_the_data(self) -> None:
+        with mock.patch("breakout_radar.pipeline.publish", side_effect=RuntimeError("bug")):
+            report, _ = self.snapshot()
+        self.assertIsNone(report.radar)
+        self.assertEqual(report.exit_code, 1)
+        self.assertTrue(self.layout.charts_table.exists())
+
+    def test_a_watchlist_next_to_the_data_folder_appears_in_the_report(self) -> None:
+        (self.tmp / "watchlist.csv").write_text("app_id,label\n102,portfolio\n", encoding="utf-8")
+        self.snapshot()
+        report = (self.tmp / "reports" / "2026-12-22.md").read_text(encoding="utf-8")
+        self.assertIn("## Watchlist", report)
+        self.assertIn("| portfolio | Top Free | 2 |", report)
 
     def test_each_day_gets_its_own_snapshot(self) -> None:
         self.snapshot()

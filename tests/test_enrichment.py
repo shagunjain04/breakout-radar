@@ -62,11 +62,25 @@ class EnrichDayTests(DataDirTestCase):
         for creative in ("Creative text", "releaseNotes", "screenshotUrls", "description"):
             self.assertNotIn(creative, text)
 
-    def test_batches_and_pauses_between_calls(self) -> None:
+    def test_a_normal_day_needs_two_calls_and_no_waiting(self) -> None:
         sleep = RecordingSleep()
-        _, client = self.enrich(sleep=sleep, lookup_batch_size=2)
+        ids = tuple(str(n) for n in range(1000, 1200))
+        _, client = self.enrich(ids=ids, sleep=sleep)
+        self.assertEqual(len(client.calls_to("/lookup?")), 2)
+        self.assertEqual(sleep.calls, [])
+
+    def test_batches_are_throttled_once_the_burst_is_spent(self) -> None:
+        sleep = RecordingSleep()
+        _, client = self.enrich(sleep=sleep, lookup_batch_size=2, lookup_burst=1, lookup_calls_per_minute=60)
         self.assertEqual(len(client.calls_to("/lookup?")), 3)
-        self.assertEqual(sleep.calls, [4.0, 4.0])
+        self.assertEqual(len(sleep.calls), 2)
+        self.assertTrue(all(0.9 < wait <= 1.0 for wait in sleep.calls))
+
+    def test_ai_mentions_are_derived_and_the_description_dropped(self) -> None:
+        self.enrich(ids=("101",))
+        record = self.saved()["records"][0]
+        self.assertEqual(record["derivedAiTerms"], [])
+        self.assertNotIn("description", record)
 
     def test_second_run_fetches_only_missing_apps(self) -> None:
         self.enrich(ids=FREE_IDS)

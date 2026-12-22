@@ -184,7 +184,7 @@ class DataDirTestCase(QuietTestCase):
         self.layout = DataLayout(self.tmp / "data")
 
     def settings(self, **overrides: Any) -> Settings:
-        return Settings(data_dir=self.layout.root, **overrides)
+        return Settings(**{"data_dir": self.layout.root, **overrides})
 
     def snapshot(
         self,

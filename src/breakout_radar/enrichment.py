@@ -7,13 +7,16 @@ from typing import Any
 
 from breakout_radar.config import Settings
 from breakout_radar.errors import FetchError
-from breakout_radar.http_client import HttpClient, Sleep
+from breakout_radar.http_client import HttpClient, RateLimiter, Sleep
 from breakout_radar.models import EnrichmentOutcome, EnrichmentStatus
 from breakout_radar.robots import RobotsPolicy, RobotsVerdict
+from breakout_radar.signals import ai_terms
 from breakout_radar.sources import apple_lookup
 from breakout_radar.storage import atomic_write_json, read_json_object
 
 LOG = logging.getLogger(__name__)
+
+DERIVED_AI_TERMS = "derivedAiTerms"
 
 
 def enrich_day(
@@ -39,22 +42,26 @@ def enrich_day(
         return EnrichmentOutcome(EnrichmentStatus.ALREADY_SAVED, records_total=len(records))
 
     probe = apple_lookup.lookup_url(settings.lookup_base, todo[:1], settings.country)
-    verdict = robots.check(probe)
-    if verdict is not RobotsVerdict.ALLOWED:
-        reason = verdict.explain(probe)
+    if robots.check(probe) is not RobotsVerdict.ALLOWED:
+        reason = robots.explain(probe)
         LOG.warning("Skipping enrichment because %s.", reason)
         return EnrichmentOutcome(EnrichmentStatus.SKIPPED, detail=reason)
 
+    limiter = RateLimiter(
+        per_minute=settings.lookup_calls_per_minute, burst=settings.lookup_burst, sleep=sleep
+    )
     answered: set[str] = set()
     newly_saved: set[str] = set()
     failed_batches = 0
     for number, batch in enumerate(_chunked(todo, settings.lookup_batch_size), start=1):
-        if number > 1:
-            sleep(settings.lookup_pause_seconds)
         url = apple_lookup.lookup_url(settings.lookup_base, batch, settings.country)
         try:
             items = apple_lookup.fetch_batch(
-                client, url, sleep=sleep, rate_limit_wait=settings.rate_limit_wait_seconds
+                client,
+                url,
+                sleep=sleep,
+                rate_limit_wait=settings.rate_limit_wait_seconds,
+                throttle=limiter.acquire,
             )
         except FetchError as err:
             failed_batches += 1
@@ -65,7 +72,10 @@ def enrich_day(
         for item in items:
             app_id = str(item.get("trackId"))
             if app_id in wanted:
-                records[app_id] = apple_lookup.slim_record(item)
+                record = apple_lookup.slim_record(item)
+                # A derived fact, kept so the description itself never needs storing.
+                record[DERIVED_AI_TERMS] = list(ai_terms(item.get("trackName"), item.get("description")))
+                records[app_id] = record
                 newly_saved.add(app_id)
 
     not_found = [app_id for app_id in todo if app_id in answered and app_id not in records]

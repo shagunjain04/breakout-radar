@@ -15,9 +15,11 @@ from breakout_radar.models import (
     ChartStatus,
     EnrichmentOutcome,
     EnrichmentStatus,
+    RadarSummary,
     RunReport,
     TableStats,
 )
+from breakout_radar.publish import publish
 from breakout_radar.robots import RobotsPolicy
 from breakout_radar.sources.apple_charts import app_ids, download_chart
 from breakout_radar.storage import DataLayout, Manifest, atomic_write_bytes, read_json
@@ -69,12 +71,14 @@ def run_snapshot(
     )
     charts = tuple(_snapshot_chart(run, chart) for chart in settings.charts)
     enrichment = _enrich(run) if settings.enrich else None
+    tables = _rebuild(layout, date)
     report = RunReport(
         date_ist=date,
         country=settings.country,
         charts=charts,
         enrichment=enrichment,
-        tables=_rebuild(layout, date),
+        tables=tables,
+        radar=_publish(settings, layout, date) if tables is not None else None,
     )
     if report.missing_charts:
         LOG.error(
@@ -139,6 +143,15 @@ def _saved_app_ids(run: _Run) -> list[str]:
         if path.exists():
             unique.update(dict.fromkeys(app_ids(read_json(path))))
     return list(unique)
+
+
+def _publish(settings: Settings, layout: DataLayout, date: str) -> RadarSummary | None:
+    # A reporting bug must fail the run loudly, but the data is already safe on disk.
+    try:
+        return publish(layout, settings.reports_path, settings.country, date, settings.watchlist_path)
+    except Exception:
+        LOG.exception("Could not publish the radar reports.")
+        return None
 
 
 def _rebuild(layout: DataLayout, date: str) -> TableStats | None:

@@ -94,9 +94,8 @@ def download_chart(
     errors: list[str] = []
     for host in hosts:
         url = chart_url(host, country, chart, limit)
-        verdict = robots.check(url)
-        if verdict is not RobotsVerdict.ALLOWED:
-            errors.append(verdict.explain(url))
+        if robots.check(url) is not RobotsVerdict.ALLOWED:
+            errors.append(robots.explain(url))
             continue
         try:
             raw, data = get_json(client, url)

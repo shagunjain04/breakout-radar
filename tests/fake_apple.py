@@ -40,6 +40,19 @@ def app_id(chart: str, slot: int) -> str:
     return str((6_600_000_000 if chart == "top-free" else 6_700_000_000) + slot)
 
 
+def _seller(slot: int) -> str:
+    """Most apps come from Indian companies, and every ninth from a global one."""
+    base = _NAMES[slot % len(_NAMES)]
+    return f"{base} Global Inc." if slot % 9 == 0 else f"{base} Labs Private Limited"
+
+
+def _description(slot: int) -> str:
+    """Every fifth app describes itself with AI terms, which the logger flags but never stores."""
+    if slot % 5 == 0:
+        return "An AI-powered coach that answers in Hindi, built on generative models."
+    return "Creative text that the logger must never store."
+
+
 def _name(slot: int) -> str:
     name = f"{_NAMES[slot % len(_NAMES)]} {slot:03d}"
     if slot % 7 == 0:
@@ -49,6 +62,11 @@ def _name(slot: int) -> str:
     if slot % 13 == 0:
         name += " & Friends"
     return name
+
+
+def _release_date(slot: int) -> str:
+    """Spread releases across years, with the newest slots released in the last few months."""
+    return (datetime(2026, 12, 20) - timedelta(days=(103 - slot) * 9 + 30)).date().isoformat()
 
 
 def _artwork(identifier: str) -> str:
@@ -92,10 +110,10 @@ def india_chart(chart: str, *, day: int, served_at: datetime, size: int = CHART_
         )
         results.append(
             {
-                "artistName": f"{_NAMES[slot % len(_NAMES)]} Labs Private Limited",
+                "artistName": _seller(slot),
                 "id": identifier,
                 "name": _name(slot),
-                "releaseDate": (datetime(2026, 1, 1) + timedelta(days=slot * 3)).date().isoformat(),
+                "releaseDate": _release_date(slot),
                 "kind": "apps",
                 "artworkUrl100": _artwork(identifier),
                 "genres": genres,
@@ -133,7 +151,7 @@ def lookup_record(identifier: str, *, day: int) -> dict[str, Any]:
         "currency": "INR",
         "releaseNotes": "Bug fixes and new stories.",
         "minimumOsVersion": "16.0",
-        "description": "Creative text that the logger must never store.",
+        "description": _description(slot),
         "trackCensoredName": _name(slot),
         "languageCodesISO2A": ["EN", "HI"] if slot % 2 else ["EN", "HI", "TA", "TE"],
         "fileSizeBytes": str(50_000_000 + slot * 1_000),
@@ -147,17 +165,17 @@ def lookup_record(identifier: str, *, day: int) -> dict[str, Any]:
         "bundleId": f"in.example.app{slot}",
         "trackId": int(identifier),
         "trackName": _name(slot),
-        "releaseDate": f"{(datetime(2026, 1, 1) + timedelta(days=slot * 3)).date().isoformat()}T07:00:00Z",
+        "releaseDate": f"{_release_date(slot)}T07:00:00Z",
         "primaryGenreName": genre_name,
         "primaryGenreId": int(genre_id),
         "genreIds": [genre_id],
-        "sellerName": f"{_NAMES[slot % len(_NAMES)]} Labs Private Limited",
+        "sellerName": _seller(slot),
         "currentVersionReleaseDate": "2026-12-18T10:12:03Z",
         "genres": [genre_name],
         "version": f"1.{slot % 10}.{day}",
         "wrapperType": "software",
         "artistId": 1_700_000_000 + slot,
-        "artistName": f"{_NAMES[slot % len(_NAMES)]} Labs Private Limited",
+        "artistName": _seller(slot),
         "price": 0.0,
         "userRatingCount": 1_000 * slot + 37 * day,
     }
@@ -191,7 +209,8 @@ class FakeAppleServers:
     def __enter__(self) -> Self:
         for role in (*FEED_ROLES, "lookup"):
             server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), self._handler(role))
-            threading.Thread(target=server.serve_forever, daemon=True).start()
+            # A short poll interval lets shutdown return in milliseconds rather than half a second.
+            threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
             self._servers[role] = server
         return self
 

@@ -1,7 +1,7 @@
 """Apple's documented iTunes Lookup API, used for public app facts."""
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from urllib.parse import urlencode
 
@@ -50,7 +50,12 @@ def slim_record(item: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def fetch_batch(
-    client: HttpClient, url: str, *, sleep: Sleep, rate_limit_wait: float
+    client: HttpClient,
+    url: str,
+    *,
+    sleep: Sleep,
+    rate_limit_wait: float,
+    throttle: Callable[[], object] = lambda: None,
 ) -> list[dict[str, Any]]:
     """Return the records for one Lookup call.
 
@@ -60,12 +65,14 @@ def fetch_batch(
     Raises:
         FetchError: The call failed or the response did not contain a results list.
     """
+    throttle()
     response = client.get(url)
     if response.status == 403:
         LOG.warning(
             "Lookup returned HTTP 403, Apple's rate-limit signal. Waiting %.0f seconds.", rate_limit_wait
         )
         sleep(rate_limit_wait)
+        throttle()
         response = client.get(url)
     if response.status != 200:
         raise FetchError(f"HTTP {response.status} from {url}")
