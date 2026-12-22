@@ -1,0 +1,61 @@
+name: Log App Store charts
+
+on:
+  schedule:
+    # Times are in UTC. 02:17 UTC is 07:47 IST. Minutes off the hour avoid GitHub's busiest slots.
+    - cron: "17 2 * * *"
+    # 14:17 UTC is 19:47 IST. This catch-up run only fills gaps, so a late or failed morning run costs nothing.
+    - cron: "17 14 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Re-fetch today's snapshot even if it already exists"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: log-charts
+  cancel-in-progress: false
+
+jobs:
+  log:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      PYTHONPATH: src
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Log charts
+        id: log
+        continue-on-error: true
+        env:
+          RADAR_CONTACT: ${{ github.server_url }}/${{ github.repository }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            python -m breakout_radar --force
+          else
+            python -m breakout_radar
+          fi
+
+      - name: Commit new data
+        env:
+          SNAPSHOT_DATE: ${{ steps.log.outputs.date_ist }}
+        run: bash scripts/commit_data.sh "$SNAPSHOT_DATE"
+
+      - name: Flag a failed logging step
+        if: steps.log.outcome == 'failure'
+        run: |
+          echo "::error::The logger reported a problem. Open the Log charts step for details."
+          exit 1

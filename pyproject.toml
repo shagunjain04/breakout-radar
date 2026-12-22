@@ -1,0 +1,73 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "breakout-radar"
+dynamic = ["version"]
+description = "Daily logger for India's App Store top charts, built to spot breakout consumer apps early."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Shagun Jain" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.scripts]
+breakout-radar = "breakout_radar.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "breakout_radar.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # import sorting
+    "N",    # naming conventions
+    "UP",   # modern syntax for the target version
+    "B",    # likely bugs
+    "BLE",  # blind except clauses
+    "C4",   # comprehensions
+    "SIM",  # simplifications
+    "RET",  # return statements
+    "PTH",  # pathlib over os.path
+    "RUF",  # ruff-specific checks
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["breakout_radar", "tests"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = ["src", "tests"]
+
+[tool.coverage.run]
+branch = true
+source_pkgs = ["breakout_radar"]
+# __main__.py runs in a subprocess in tests/test_cli.py, which coverage does not follow.
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_empty = true
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

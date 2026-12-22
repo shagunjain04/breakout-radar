@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # Keeps the pinned action SHAs current. The cooldown waits two weeks before
+  # proposing a new release, so brand-new versions get time to be vetted.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14

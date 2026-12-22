@@ -1,0 +1,7 @@
+# Development tools only. The logger itself has no runtime dependencies.
+# Versions are pinned exactly, and each was at least two weeks old when chosen.
+coverage==7.18.0
+mypy==2.4.1
+PyYAML==6.0.4
+ruff==0.17.6
+types-PyYAML==6.0.12.20261206

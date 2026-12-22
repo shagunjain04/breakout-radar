@@ -1,0 +1,68 @@
+{
+  "feed": {
+    "title": "Top Free Apps",
+    "id": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/3/apps.json",
+    "author": {
+      "name": "Apple",
+      "url": "https://www.apple.com/"
+    },
+    "links": [
+      {
+        "self": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/3/apps.json"
+      }
+    ],
+    "copyright": "Copyright © 2026 Apple Inc. All rights reserved.",
+    "country": "in",
+    "icon": "https://www.apple.com/favicon.ico",
+    "updated": "Tue, 22 Dec 2026 01:55:12 +0000",
+    "results": [
+      {
+        "artistName": "Sitara Labs Private Limited",
+        "id": "6501000001",
+        "name": "Sitara: Learn Hindi Stories",
+        "releaseDate": "2026-10-04",
+        "kind": "apps",
+        "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple/v4/aa/bb/cc/100x100bb.png",
+        "genres": [
+          {
+            "genreId": "6017",
+            "name": "Education",
+            "url": "https://itunes.apple.com/in/genre/id6017"
+          }
+        ],
+        "url": "https://apps.apple.com/in/app/sitara-learn-hindi-stories/id6501000001"
+      },
+      {
+        "artistName": "Kahani Studios LLP",
+        "id": "6501000002",
+        "name": "कहानी: Audio Shows, Daily",
+        "releaseDate": "2025-07-19",
+        "kind": "apps",
+        "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple/v4/dd/ee/ff/100x100bb.png",
+        "genres": [
+          {
+            "genreId": "6016",
+            "name": "Entertainment",
+            "url": "https://itunes.apple.com/in/genre/id6016"
+          },
+          {
+            "genreId": "6011",
+            "name": "Music",
+            "url": "https://itunes.apple.com/in/genre/id6011"
+          }
+        ],
+        "url": "https://apps.apple.com/in/app/kahani-audio-shows-daily/id6501000002"
+      },
+      {
+        "artistName": "Tara Health Technologies Pvt Ltd",
+        "id": "6501000003",
+        "name": "Tara \"AI\" Coach",
+        "releaseDate": "2026-11-28",
+        "kind": "apps",
+        "artworkUrl100": "https://is1-ssl.mzstatic.com/image/thumb/Purple/v4/11/22/33/100x100bb.png",
+        "genres": [],
+        "url": "https://apps.apple.com/in/app/tara-ai-coach/id6501000003"
+      }
+    ]
+  }
+}
