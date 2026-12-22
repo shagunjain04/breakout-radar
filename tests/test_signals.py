@@ -9,6 +9,7 @@ from breakout_radar.signals import (
     indian_languages,
     indian_private_company,
     is_emerging,
+    is_very_early,
 )
 
 
@@ -74,6 +75,17 @@ class AgeAndStageTests(unittest.TestCase):
         self.assertFalse(is_emerging(None, 50_000))
         self.assertFalse(is_emerging(100, None))
         self.assertFalse(is_emerging(-1, 5_000))
+
+    def test_very_early_means_young_with_fewer_ratings_than_an_emerging_app(self) -> None:
+        # Values from the published capture of 22 December 2026.
+        self.assertTrue(is_very_early(180, 2))  # Glatro: Fashion & More
+        self.assertTrue(is_very_early(0, 0))
+        self.assertTrue(is_very_early(730, 999))
+        self.assertFalse(is_very_early(731, 2))
+        self.assertFalse(is_very_early(180, 1_000))  # emerging instead
+        self.assertFalse(is_very_early(-1, 2))
+        self.assertFalse(is_very_early(None, 2))
+        self.assertFalse(is_very_early(180, None))
 
     def test_describes_age_in_words(self) -> None:
         self.assertEqual(

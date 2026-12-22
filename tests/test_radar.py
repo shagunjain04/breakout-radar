@@ -5,11 +5,11 @@ import shutil
 import unittest
 
 from breakout_radar.publish import read_table
-from breakout_radar.radar import REGISTRY_COLUMNS, History, analyse, chart_label, registry
+from breakout_radar.radar import REGISTRY_COLUMNS, History, Move, analyse, chart_label, registry
 from breakout_radar.tables import CHART_COLUMNS, METRIC_COLUMNS, rebuild_tables
 from tests.support import RECORDED, DataDirTestCase
 
-DAY0, DAY1, DAY2 = "2026-12-20", "2026-12-21", "2026-12-22"
+DAY0, DAY1, DAY2, DAY3 = "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23"
 INDIAN, GLOBAL = "Dev Labs Private Limited", "Dev Global Inc."
 
 
@@ -120,7 +120,7 @@ class AnalyseTests(unittest.TestCase):
 
     def test_headline_counts_the_signals(self) -> None:
         expected = (
-            "2 apps entered the charts for the first time, 1 climbed 5 places or more, "
+            "2 apps entered the charts for the first time, 1 at least halved its rank, "
             "and 2 Indian private companies are worth a look."
         )
         self.assertEqual(self.day.headline, expected)
@@ -133,17 +133,69 @@ class AnalyseTests(unittest.TestCase):
 
 
 class ThresholdTests(unittest.TestCase):
+    def test_a_climb_must_halve_the_rank_and_gain_five_places(self) -> None:
+        cases = {
+            (10, 5): True,
+            (10, 6): False,
+            (8, 4): False,
+            (100, 51): False,
+            (100, 50): True,
+            (3, 1): False,
+        }
+        for (before, after), expected in cases.items():
+            with self.subTest(before=before, after=after):
+                self.assertIs(Move("a", "A", "", "top-free", after, before).climbed, expected)
+
+    def test_a_fall_must_double_the_rank_and_lose_ten_places(self) -> None:
+        cases = {
+            (10, 20): True,
+            (10, 19): False,
+            (4, 9): False,
+            (20, 40): True,
+            (45, 90): True,
+            (50, 59): False,
+        }
+        for (before, after), expected in cases.items():
+            with self.subTest(before=before, after=after):
+                self.assertIs(Move("a", "A", "", "top-free", after, before).fell, expected)
+
+    def test_moves_need_both_ranks(self) -> None:
+        for before, after in ((None, 5), (5, None)):
+            move = Move("a", "A", "", "top-free", after, before)
+            self.assertEqual((move.climbed, move.fell), (False, False))
+
     def test_small_moves_are_not_reported(self) -> None:
         charts = [
             chart_row(DAY0, "top-free", 10, "nudger"),
             chart_row(DAY0, "top-free", 30, "slipper"),
             chart_row(DAY0, "top-free", 50, "jumper"),
+            chart_row(DAY0, "top-free", 60, "rocket"),
+            chart_row(DAY0, "top-free", 20, "sinker"),
             chart_row(DAY1, "top-free", 7, "nudger"),
             chart_row(DAY1, "top-free", 39, "slipper"),
             chart_row(DAY1, "top-free", 45, "jumper"),
+            chart_row(DAY1, "top-free", 30, "rocket"),
+            chart_row(DAY1, "top-free", 40, "sinker"),
         ]
         day = analyse(History(charts, [], "in"), DAY1)
-        self.assertEqual(([m.app_id for m in day.climbers], day.fallers), (["jumper"], ()))
+        self.assertEqual([m.app_id for m in day.climbers], ["rocket"])
+        self.assertEqual([m.app_id for m in day.fallers], ["sinker"])
+
+    def test_a_small_climb_is_not_momentum_for_a_pick(self) -> None:
+        charts = [
+            chart_row(DAY0, "top-free", 50, "drifter", developer=INDIAN),
+            chart_row(DAY1, "top-free", 45, "drifter", developer=INDIAN),
+        ]
+        self.assertEqual(analyse(History(charts, [], "in"), DAY1).picks, ())
+
+    def test_only_exits_from_the_top_75_count_as_dropouts(self) -> None:
+        charts = [
+            chart_row(DAY0, "top-free", 75, "edge"),
+            chart_row(DAY0, "top-free", 76, "churn"),
+            chart_row(DAY0, "top-free", 1, "steady"),
+            chart_row(DAY1, "top-free", 1, "steady"),
+        ]
+        self.assertEqual([m.app_id for m in analyse(History(charts, [], "in"), DAY1).dropped], ["edge"])
 
     def test_a_small_rating_base_is_ignored(self) -> None:
         charts = [chart_row(DAY0, "top-free", 1, "tiny"), chart_row(DAY1, "top-free", 1, "tiny")]
@@ -170,8 +222,29 @@ class FirstCaptureTests(unittest.TestCase):
         self.assertEqual(
             day.headline,
             "First capture of 3 charted apps, including 2 from Indian private companies. Movement signals "
-            "start with the next capture, and 1 emerging app is worth a look.",
+            "start with the next capture, and 1 young app is worth a look.",
         )
+
+    def test_first_capture_adds_very_early_top_free_apps_after_emerging_ones(self) -> None:
+        charts = [
+            chart_row(DAY0, "top-free", 76, "early", developer=INDIAN, release_date="2026-06-25"),
+            chart_row(DAY0, "top-free", 80, "emerging", developer=INDIAN, release_date="2025-12-01"),
+            chart_row(DAY0, "top-free", 90, "lone", developer=INDIAN, release_date="2026-06-25"),
+            chart_row(DAY0, "top-paid", 27, "paid-early", developer=INDIAN, release_date="2026-03-14"),
+        ]
+        metrics = [
+            metric_row(DAY0, "early", rating_count="2"),
+            metric_row(DAY0, "emerging", rating_count="20000"),
+            metric_row(DAY0, "lone", rating_count="1"),
+            metric_row(DAY0, "paid-early", rating_count="8"),
+        ]
+        day = analyse(History(charts, metrics, "in"), DAY0)
+        reasons = {p.app_id: p.reasons for p in day.picks}
+        self.assertEqual([p.app_id for p in day.picks], ["emerging", "early", "lone"])
+        self.assertEqual(reasons["early"], ("Very early, 6 months old with only 2 ratings",))
+        self.assertEqual(reasons["lone"], ("Very early, 6 months old with only 1 rating",))
+        signals = {p.move.app_id: p.signals() for p in day.indian_companies}
+        self.assertEqual((signals["early"], signals["paid-early"]), (("Very early",), ()))
 
     def test_other_countries_and_bad_ranks_are_ignored(self) -> None:
         broken = chart_row(DAY0, "top-free", 2, "broken")
@@ -238,6 +311,19 @@ class RegistryTests(unittest.TestCase):
             ("no", "portfolio"),
         )
 
+    def test_marks_very_early_apps_on_top_free_only(self) -> None:
+        charts = [
+            chart_row(DAY2, "top-free", 76, "early", developer=INDIAN, release_date="2026-06-25"),
+            chart_row(DAY2, "top-paid", 27, "paid-early", developer=INDIAN, release_date="2026-03-14"),
+        ]
+        metrics = [
+            metric_row(DAY2, "early", rating_count="2"),
+            metric_row(DAY2, "paid-early", rating_count="8"),
+        ]
+        rows = registry(History(charts, metrics, "in"), DAY2)
+        by_id = {row[0]: dict(zip(REGISTRY_COLUMNS, row, strict=True)) for row in rows}
+        self.assertEqual((by_id["early"]["very_early"], by_id["paid-early"]["very_early"]), ("yes", "no"))
+
 
 class LiveCaptureTests(DataDirTestCase):
     """A golden test on the first live India capture of 22 December 2026."""
@@ -275,6 +361,70 @@ class LiveCaptureTests(DataDirTestCase):
         charts = [profile.move.chart for profile in self.day.indian_companies]
         self.assertEqual(charts, sorted(charts))
         self.assertEqual(charts.count("top-paid"), 4)
+
+
+class PublishedCaptureTests(DataDirTestCase):
+    """A golden test on the published capture, re-fetched at 16:37 UTC on 22 December 2026."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copytree(RECORDED / "live_in_2026-12-22_1637", self.layout.day_dir(DAY2))
+        rebuild_tables(self.layout)
+        history = History(read_table(self.layout.charts_table), read_table(self.layout.metrics_table), "in")
+        self.day = analyse(history, DAY2)
+
+    def test_the_published_shortlist_adds_one_very_early_app(self) -> None:
+        self.assertEqual(
+            [p.name for p in self.day.picks],
+            [
+                "Supernova AI Spoken English",
+                "Story TV - Watch Drama Shows",
+                "Ownly: Food Delivery App",
+                "Glatro: Fashion & More",
+            ],
+        )
+        self.assertEqual(self.day.picks[-1].reasons[0], "Very early, 6 months old with only 2 ratings")
+
+    def test_top_paid_cannot_make_an_app_very_early(self) -> None:
+        signals = {p.move.name: p.signals() for p in self.day.indian_companies}
+        self.assertNotIn("Very early", signals["Internet Speed Limiter"])
+
+
+class IntradayNoiseTests(DataDirTestCase):
+    """Two live captures 31 minutes apart, so every change between them is intraday noise."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copytree(RECORDED / "live_in_2026-12-22", self.layout.day_dir(DAY2))
+        shutil.copytree(RECORDED / "live_in_2026-12-22_1637", self.layout.day_dir(DAY3))
+        rebuild_tables(self.layout)
+        self.history = History(
+            read_table(self.layout.charts_table), read_table(self.layout.metrics_table), "in"
+        )
+        self.day = analyse(self.history, DAY3)
+
+    def moves(self, chart: str) -> list[Move]:
+        before, after = self.history.ranks[(DAY2, chart)], self.history.ranks[(DAY3, chart)]
+        return [
+            Move(app_id, "", "", chart, rank, before[app_id])
+            for app_id, rank in after.items()
+            if app_id in before
+        ]
+
+    def test_plain_cut_offs_would_report_noise_as_movement(self) -> None:
+        free = self.moves("top-free")
+        climbs, falls = sum((m.change or 0) >= 5 for m in free), sum((m.change or 0) <= -10 for m in free)
+        self.assertEqual((len(free), climbs, falls), (98, 13, 20))
+
+    def test_the_radar_reports_little_noise_as_movement(self) -> None:
+        counts = {}
+        for chart in ("top-free", "top-paid"):
+            moves = self.moves(chart)
+            counts[chart] = (sum(m.climbed for m in moves), sum(m.fell for m in moves))
+        self.assertEqual(counts, {"top-free": (5, 0), "top-paid": (4, 0)})
+
+    def test_bottom_of_chart_churn_is_not_reported_as_dropouts(self) -> None:
+        self.assertEqual(self.day.dropped, ())
 
 
 class LabelTests(unittest.TestCase):

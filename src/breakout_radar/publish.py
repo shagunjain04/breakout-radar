@@ -15,6 +15,7 @@ from pathlib import Path
 
 from breakout_radar.models import RadarSummary
 from breakout_radar.radar import (
+    DROP_MAX_RANK,
     MIN_CLIMB,
     MIN_FALL,
     REGISTRY_COLUMNS,
@@ -28,7 +29,7 @@ from breakout_radar.radar import (
     chart_label,
     registry,
 )
-from breakout_radar.signals import describe_age
+from breakout_radar.signals import EMERGING_MAX_RATINGS, EMERGING_MIN_RATINGS, describe_age
 from breakout_radar.storage import DataLayout, atomic_write_bytes
 from breakout_radar.tables import write_csv
 
@@ -194,10 +195,11 @@ def render_day(day: RadarDay, data_root: Path, reports_dir: Path) -> str:
     else:
         lines.append(f"Every app also appears in the [app registry]({registry_link}).")
     rule = (
-        "Emerging Indian private companies on today's charts, meaning apps under two years old with "
-        "1,000 to 100,000 ratings."
+        "Young apps from Indian private companies on today's charts. Emerging apps, which are under "
+        f"two years old with {EMERGING_MIN_RATINGS:,} to {EMERGING_MAX_RATINGS:,} ratings, come first, "
+        "followed by very early apps on Top Free with fewer ratings."
         if day.previous_date is None
-        else "Indian private companies with momentum, emerging apps first."
+        else "Indian private companies with momentum, with emerging apps first and very early apps next."
     )
     lines += ["", "## Worth a look", "", rule, ""]
     lines += _table(
@@ -238,13 +240,24 @@ def render_day(day: RadarDay, data_root: Path, reports_dir: Path) -> str:
             ],
             "No app charted for the first time today.",
         )
-        lines += [f"## Climbed {MIN_CLIMB} places or more", ""]
+        lines += [
+            "## Climbed fast",
+            "",
+            f"Apps whose rank at least halved and gained {MIN_CLIMB} places since the last capture, "
+            "because smaller moves happen within hours.",
+            "",
+        ]
         lines += _table(
             ("App", "Chart", "Rank", "Change"),
             [[link(m.name, m.url), chart_label(m.chart), str(m.rank), _change(m)] for m in day.climbers],
             "No app climbed that far today.",
         )
-        lines += [f"## Fell {MIN_FALL} places or more", ""]
+        lines += [
+            "## Fell fast",
+            "",
+            f"Apps whose rank at least doubled and lost {MIN_FALL} places since the last capture.",
+            "",
+        ]
         lines += _table(
             ("App", "Chart", "Rank", "Change"),
             [[link(m.name, m.url), chart_label(m.chart), str(m.rank), _change(m)] for m in day.fallers],
@@ -256,7 +269,13 @@ def render_day(day: RadarDay, data_root: Path, reports_dir: Path) -> str:
             [[link(m.name, m.url), chart_label(m.chart), str(m.rank)] for m in day.returning],
             "No app returned today.",
         )
-        lines += ["## Dropped off the charts", ""]
+        lines += [
+            "## Dropped off the charts",
+            "",
+            f"Apps that left from the top {DROP_MAX_RANK}, because exits from lower ranks "
+            "happen within hours.",
+            "",
+        ]
         lines += _table(
             ("App", "Chart", "Last rank"),
             [[link(m.name, m.url), chart_label(m.chart), str(m.previous_rank)] for m in day.dropped],

@@ -16,10 +16,23 @@ from breakout_radar.signals import (
     indian_languages,
     indian_private_company,
     is_emerging,
+    is_very_early,
 )
 
+# Ranks move a lot within hours. Between two live captures 31 minutes apart on 22 December
+# 2026, half of the Top Free chart moved 5 or more places. A move therefore counts only when
+# it at least halves or doubles the rank, which flagged 5 percent of Top Free apps as climbers
+# and none as fallers on that pair, against 13 and 20 percent under cut-offs of 5 and 10 places.
+# The report text says halved and doubled, so RANK_FACTOR stays at 2.
 MIN_CLIMB = 5
 MIN_FALL = 10
+RANK_FACTOR = 2
+# Every app that left a chart between those two captures was ranked 82 or lower, so exits
+# from the bottom quarter are routine churn rather than news.
+DROP_MAX_RANK = 75
+# So few people buy apps that a handful of purchases can chart one in Top Paid, as an
+# 8-rating utility at 27 showed, so only Top Free can flag an app as very early.
+VERY_EARLY_CHART = "top-free"
 MIN_RATING_BASE = 50
 NOTABLE_RATING_GROWTH = 0.05
 SECTION_SIZE = 10
@@ -65,6 +78,20 @@ class Move:
             return None
         return self.previous_rank - self.rank
 
+    @property
+    def climbed(self) -> bool:
+        """Whether the rank at least halved and gained MIN_CLIMB places since the previous capture."""
+        if self.rank is None or self.previous_rank is None:
+            return False
+        return self.previous_rank - self.rank >= MIN_CLIMB and self.previous_rank >= RANK_FACTOR * self.rank
+
+    @property
+    def fell(self) -> bool:
+        """Whether the rank at least doubled and lost MIN_FALL places since the previous capture."""
+        if self.rank is None or self.previous_rank is None:
+            return False
+        return self.rank - self.previous_rank >= MIN_FALL and self.rank >= RANK_FACTOR * self.previous_rank
+
 
 @dataclass(frozen=True)
 class RatingGrowth:
@@ -101,6 +128,10 @@ class Profile:
     def emerging(self) -> bool:
         return is_emerging(self.age_days, self.ratings)
 
+    @property
+    def very_early(self) -> bool:
+        return self.move.chart == VERY_EARLY_CHART and is_very_early(self.age_days, self.ratings)
+
     def signals(self) -> tuple[str, ...]:
         """Short labels for the landscape table."""
         found = []
@@ -108,6 +139,8 @@ class Profile:
             found.append("New")
         if self.emerging:
             found.append("Emerging")
+        if self.very_early:
+            found.append("Very early")
         if self.ai:
             found.append("Mentions AI")
         if self.languages:
@@ -154,11 +187,12 @@ class RadarDay:
             return (
                 f"First capture of {_count(self.charted_apps, 'charted app')}, including "
                 f"{self.indian_company_count} from Indian private companies. Movement signals start with "
-                f"the next capture, and {_count(picks, 'emerging app')} {verb} worth a look."
+                f"the next capture, and {_count(picks, 'young app')} {verb} worth a look."
             )
+        climbers = len(self.climbers)
         return (
             f"{_count(len(self.new_entrants), 'app')} entered the charts for the first time, "
-            f"{len(self.climbers)} climbed {MIN_CLIMB} places or more, and "
+            f"{climbers} at least halved {'its' if climbers == 1 else 'their'} rank, and "
             f"{picks} Indian private {'company' if picks == 1 else 'companies'} {verb} worth a look."
         )
 
@@ -234,7 +268,7 @@ def analyse(history: History, date: str) -> RadarDay:
             moves.append(_move(history.rows[(date, chart, app_id)], chart, rank, before))
         if previous is not None:
             for app_id, last_rank in history.ranks.get((previous, chart), {}).items():
-                if app_id not in today:
+                if app_id not in today and last_rank <= DROP_MAX_RANK:
                     dropped.append(_move(history.rows[(previous, chart, app_id)], chart, None, last_rank))
     best = _best_move_per_app(moves)
     profiles = {app_id: history.profile(move, date, previous) for app_id, move in best.items()}
@@ -243,8 +277,8 @@ def analyse(history: History, date: str) -> RadarDay:
     if previous is not None:
         new = sorted((p.move for p in profiles.values() if p.is_new), key=_by_rank)
         returning = [m for m in moves if m.previous_rank is None and history.first_seen[m.app_id] < date]
-    climbers = [m for m in moves if (m.change or 0) >= MIN_CLIMB]
-    fallers = [m for m in moves if (m.change or 0) <= -MIN_FALL]
+    climbers = [m for m in moves if m.climbed]
+    fallers = [m for m in moves if m.fell]
     growth = _rating_growth(history, best, date)
     indian = sorted(
         (p for p in profiles.values() if p.indian), key=lambda p: (p.move.chart, _by_rank(p.move))
@@ -316,11 +350,11 @@ def _picks(
     growth: Sequence[RatingGrowth],
     previous: str | None,
 ) -> list[Pick]:
-    """Pick Indian private companies with momentum, or emerging ones on a first capture."""
+    """Pick Indian private companies with momentum, or young ones on a first capture."""
     biggest_climb: dict[str, Move] = {}
     for move in moves:
-        change, current = move.change or 0, biggest_climb.get(move.app_id)
-        if change >= MIN_CLIMB and (current is None or change > (current.change or 0)):
+        current = biggest_climb.get(move.app_id)
+        if move.climbed and (current is None or (move.change or 0) > (current.change or 0)):
             biggest_climb[move.app_id] = move
     growth_by_app = {g.app_id: g for g in growth}
     scored = []
@@ -329,8 +363,9 @@ def _picks(
         rise = growth_by_app.get(app_id)
         rising = rise is not None and rise.share >= NOTABLE_RATING_GROWTH
         momentum = profile.is_new or climb is not None or rising
-        # Movement cannot be measured on a first capture, so only emerging apps qualify then.
-        if not profile.indian or not (profile.emerging if previous is None else momentum):
+        # Movement cannot be measured on a first capture, so only young apps qualify then.
+        young = profile.emerging or profile.very_early
+        if not profile.indian or not (young if previous is None else momentum):
             continue
         reasons: list[str] = []
         if profile.is_new:
@@ -341,12 +376,15 @@ def _picks(
             reasons.append(f"Ratings up {rise.share:.0%} since the last capture")
         if profile.emerging and profile.age_days is not None and profile.ratings is not None:
             reasons.append(f"Emerging, {describe_age(profile.age_days)} old with {profile.ratings:,} ratings")
+        if profile.very_early and profile.age_days is not None and profile.ratings is not None:
+            age, ratings = describe_age(profile.age_days), _count(profile.ratings, "rating")
+            reasons.append(f"Very early, {age} old with only {ratings}")
         if profile.ai:
             reasons.append("Mentions AI")
         if profile.languages:
             reasons.append(f"Available in {_count(len(profile.languages), 'Indian language')}")
         key = (
-            not profile.emerging,
+            0 if profile.emerging else 1 if profile.very_early else 2,
             not profile.is_new,
             not profile.ai,
             -len(profile.languages),
@@ -393,6 +431,7 @@ REGISTRY_COLUMNS = (
     "indian_languages",
     "ai_terms",
     "emerging",
+    "very_early",
     "release_date",
     "first_seen",
     "last_seen",
@@ -438,6 +477,7 @@ def registry(history: History, latest: str) -> list[list[str]]:
             "indian_languages": "|".join(profile.languages),
             "ai_terms": "|".join(profile.ai),
             "emerging": "yes" if profile.emerging else "no",
+            "very_early": "yes" if profile.very_early else "no",
             "release_date": latest_row["release_date"],
             "first_seen": dates[0],
             "last_seen": dates[-1],

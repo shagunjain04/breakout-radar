@@ -98,10 +98,14 @@ class RenderDayTests(unittest.TestCase):
         self.assertIn("| [Gone](https://a/5) | Top Free | 9 |", report)
         self.assertIn("| [Grower](https://a/6) | 1,200 | plus 200 (20%) |", report)
         self.assertIn("not at verdicts.", report)
+        self.assertIn("## Climbed fast\n\nApps whose rank at least halved and gained 5 places", report)
+        self.assertIn("## Fell fast\n\nApps whose rank at least doubled and lost 10 places", report)
+        self.assertIn("Apps that left from the top 75, because exits from lower ranks", report)
 
     def test_empty_sections_say_so(self) -> None:
         report = render_day(day(), DATA, REPORTS)
         self.assertIn("No app met the bar today.", report)
+        self.assertIn("with emerging apps first and very early apps next.", report)
         self.assertIn("No app dropped off today.", report)
 
     def test_first_capture_shows_picks_only(self) -> None:
@@ -162,9 +166,9 @@ class LandscapeAndWatchlistTests(unittest.TestCase):
             report,
         )
 
-    def test_first_capture_explains_the_emerging_rule(self) -> None:
+    def test_first_capture_explains_the_emerging_and_very_early_rules(self) -> None:
         self.assertIn(
-            "apps under two years old with 1,000 to 100,000 ratings",
+            "under two years old with 1,000 to 100,000 ratings, come first, followed by very early apps",
             render_day(day(previous=None), DATA, REPORTS),
         )
 

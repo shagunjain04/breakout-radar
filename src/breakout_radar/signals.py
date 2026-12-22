@@ -72,6 +72,18 @@ def is_emerging(age_days: int | None, ratings: int | None) -> bool:
     return 0 <= age_days <= EMERGING_MAX_AGE_DAYS and EMERGING_MIN_RATINGS <= ratings < EMERGING_MAX_RATINGS
 
 
+def is_very_early(age_days: int | None, ratings: int | None) -> bool:
+    """Return whether an app is young and charting with fewer ratings than an emerging app.
+
+    On the published capture of 22 December 2026, this caught Glatro, a six-month-old fashion
+    app at 76 in Top Free with 2 ratings. An install burst from a launch campaign looks the
+    same, so the radar presents it as a prompt to check rather than as traction.
+    """
+    if age_days is None or ratings is None:
+        return False
+    return 0 <= age_days <= EMERGING_MAX_AGE_DAYS and 0 <= ratings < EMERGING_MIN_RATINGS
+
+
 def describe_age(age_days: int) -> str:
     """Return an app's age in words, such as '69 days' or '15 months'."""
     if age_days < 90:

@@ -2,6 +2,14 @@
 
 Raw files keep the same layout in every version, so `--rebuild-only` regenerates the tables in the current format for the whole history.
 
+## 0.5.1 - 22 December 2026
+
+- Movement rules are now calibrated on real noise. Two live captures 31 minutes apart showed half of the Top Free chart moving 5 places or more, so a climb now needs the rank to at least halve and a fall needs it to at least double. On that pair, the old cut-offs flagged 13 percent of Top Free apps as climbers and 20 percent as fallers, and the new rules flag 5 percent and none.
+- Dropouts now count only from the top 75, because every app that left a chart within those 31 minutes was ranked 82 or lower.
+- A new very early signal marks apps under two years old on Top Free with fewer than 1,000 ratings, such as Glatro at 76 with 2 ratings. They join the shortlist after emerging apps, and the registry gains a `very_early` column.
+- The report explains each movement rule in one line under its heading, and the published 16:37 UTC capture joins the golden fixtures, with a test that pins the noise counts.
+- The logging workflow now checks out the branch tip instead of the triggering commit. On 22 December 2026, re-running the first run checked out its original commit, captured the day again and failed to push over the snapshot already on main. A re-run now starts from the newest data.
+
 ## 0.5.0 - 22 December 2026
 
 - The radar is tuned on the first live India capture. Picks now require an Indian private company, meaning a seller name ending in Private Limited, Pvt Ltd or LLP, because global launches and listed incumbents are not early-stage investments.

@@ -42,13 +42,15 @@ Every signal is simple enough to state in one sentence, and the report shows whi
 
 - **Indian private company** means the seller or developer name ends in Private Limited, Pvt Ltd or LLP, which marks a privately held Indian company. Listed companies, government bodies and foreign entities are left out on purpose.
 - **Emerging** means the app is under two years old and has between 1,000 and 100,000 ratings. On the first live capture, this separated young startups from new apps launched by incumbents, which pass 100,000 ratings within months.
+- **Very early** means the app is under two years old, is on Top Free and has fewer than 1,000 ratings. On the published capture, this caught Glatro, a six-month-old fashion app at 76 with 2 ratings. A launch campaign that buys installs looks the same, so it is a prompt to check rather than proof of traction. Top Paid is left out, because so few people buy apps that a handful of purchases can chart one, as an 8-rating utility at 27 showed.
 - **Mentions AI** means the app's name or description uses terms such as AI, GPT, LLM, chatbot or generative. The description is read in memory and never stored, and only the matched terms are kept.
 - **Available in Indian languages** counts the languages of India that the app supports.
 - **New to the charts** means the app appears in the history for the first time.
-- **Climbed** and **fell** compare each app's rank with the previous capture. Climbs count from 5 places and falls from 10 places, which filters out daily noise.
+- **Climbed** and **fell** compare each app's rank with the previous capture. A climb counts only when the rank at least halves and gains 5 places, such as 60 to 30, and a fall only when the rank at least doubles and loses 10 places. Ranks move a lot within hours: between two live captures 31 minutes apart on 22 December 2026, half of the Top Free chart moved 5 places or more. Plain cut-offs of 5 and 10 places flagged 13 percent of those apps as climbers and 20 percent as fallers, while the current rule flagged 5 percent and none.
+- **Dropped off the charts** lists apps that left from the top 75. Every app that left between those two captures was ranked 82 or lower, so exits from the bottom quarter are routine churn.
 - **Rating growth** compares rating counts with the previous capture. Apps with fewer than 50 ratings are left out, because small bases swing wildly.
 
-An app is **worth a look** when it is an Indian private company with momentum, meaning it is new, it climbed or its ratings grew at least 5 percent. Emerging apps rank first, then new apps, then apps that mention AI, then those with more Indian languages, then the biggest climbs. On a first capture, movement cannot be measured, so only emerging Indian private companies qualify. On 22 December 2026 that shortlist was Supernova AI Spoken English, Story TV and Ownly.
+An app is **worth a look** when it is an Indian private company with momentum, meaning it is new, it climbed or its ratings grew at least 5 percent. Emerging apps rank first, then very early apps, then new apps, then apps that mention AI, then those with more Indian languages, then the biggest climbs. On a first capture, movement cannot be measured, so only emerging and very early Indian private companies qualify. On the published capture of 22 December 2026, that shortlist was Supernova AI Spoken English, Story TV, Ownly and Glatro.
 
 ## Data dictionary
 
@@ -73,7 +75,7 @@ All tables write dates as YYYY-MM-DD and timestamps as ISO 8601 UTC, and they li
 
 ## How it was verified
 
-- **On live data.** The first scheduled run on 22 December 2026 saved India's Top Free chart with 100 apps, the Top Paid chart with 98 and facts for all 198 apps. That capture is now a golden test fixture, alongside Apple's live UK feed and the live iTunes robots file, so every change is checked against real responses. `tests/fixtures/recorded/PROVENANCE.md` records the sources.
+- **On live data.** The first scheduled run on 22 December 2026 saved India's Top Free chart with 100 apps, the Top Paid chart with 98 and facts for all 198 apps. A forced rerun 31 minutes later saved a second capture, which is the one published. Both captures are golden test fixtures, alongside Apple's live UK feed and the live iTunes robots file, so every change is checked against real responses. Because nothing real changes in 31 minutes, the pair also measures noise: a test requires the radar to report no falls, no dropouts and only 9 climbs across both charts between them. `tests/fixtures/recorded/PROVENANCE.md` records the sources.
 - **In a controlled environment.** `make simulate` replays the scheduled workflow by running its own shell steps, unchanged, in a scrubbed environment against local servers that answer like Apple. It covers a first run, an evening catch-up, a forced rerun, a failing primary host, a Lookup closed by robots rules, a morning outage and the evening recovery, then checks the reports, the registry and the data quality. The whole replay takes about 3 seconds, and CI runs it on every push.
 - **With strict checks.** The source and tests pass mypy in strict mode, the unit suite covers every line and branch on Python 3.11 to 3.14, and CI fails if coverage drops below 95 percent.
 
@@ -82,6 +84,7 @@ All tables write dates as YYYY-MM-DD and timestamps as ISO 8601 UTC, and they li
 - **"needs Python 3.11 or newer".** macOS ships an older Python. Run `make setup`, which uses uv if it is installed and otherwise looks for Python 3.11 or newer.
 - **"externally-managed-environment".** Recent macOS and Linux Pythons refuse global installs. The make commands install into `.venv` instead, so use them rather than plain `pip install`.
 - **"could not verify the TLS certificate".** A corporate network that re-signs HTTPS traffic blocks Python. Point `SSL_CERT_FILE` at your company's certificate bundle, or let GitHub Actions run the logger, which is unaffected.
+- **A re-run fails at "Commit new data".** Versions before 0.5.1 re-ran old runs on their original commit, which collided with newer snapshots. Upgrade, or use Run workflow, which always starts from the newest data.
 - **Windows.** The commands assume a Unix shell, so use WSL.
 
 ## Known limits
@@ -89,6 +92,7 @@ All tables write dates as YYYY-MM-DD and timestamps as ISO 8601 UTC, and they li
 - The charts cover iOS only. Most Indian smartphones run Android, so these charts over-represent urban and higher-income users.
 - The Indian private company rule misses Indian founders who sell through a foreign entity, such as Meesho Inc., and the AI rule counts words rather than substance.
 - The emerging rule uses rating counts as a proxy for scale, so a young app from an incumbent with few ratings can still pass it.
+- Apple's charts are noisy within the day. Top Paid reshuffles fastest, with 14 of its apps replaced within 31 minutes, and the feed can briefly leave out a large app: WhatsApp was missing from the first capture and at 26 in the second, 31 minutes later. A single day's move is a prompt to check, and moves that hold for several days are the stronger signal.
 - Apple caps each chart at 100 apps and sometimes returns fewer, as with 98 Top Paid apps on 22 December 2026. Top Grossing is not offered by the modern feed, so monetization has to be inferred later.
 - Rating counts are for the India storefront and move with a lag. They work as a trend signal, not as a download count.
 - GitHub can pause scheduled workflows in a public repository after 60 days without activity. The daily commits should keep it active, but the Actions tab is the place to check if snapshots stop.

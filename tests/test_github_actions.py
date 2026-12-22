@@ -36,6 +36,18 @@ def report(**overrides: object) -> RunReport:
     return RunReport(**values)  # type: ignore[arg-type]
 
 
+WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+
+
+class WorkflowFileTests(unittest.TestCase):
+    def test_logging_checks_out_the_branch_tip_so_reruns_start_from_the_newest_data(self) -> None:
+        # On 22 December 2026, a re-run of the first run checked out its original commit,
+        # captured the day again and failed to push over the snapshot already on main.
+        text = (WORKFLOWS / "log-charts.yml").read_text(encoding="utf-8")
+        checkout = text.split("uses: actions/checkout@", 1)[1].split("- name:", 1)[0]
+        self.assertIn("ref: ${{ github.ref_name }}", checkout)
+
+
 class FormatterTests(unittest.TestCase):
     def format(self, level: int, message: str) -> str:
         record = logging.LogRecord("breakout_radar", level, __file__, 1, message, None, None)
