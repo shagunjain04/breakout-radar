@@ -4,4 +4,5 @@ Each report compares one day's App Store charts with the previous capture, newes
 
 | Date | Headline |
 | --- | --- |
-| [22 December 2026](2026-12-22.md) | First capture of 198 charted apps, including 37 from Indian private companies. Movement signals start with the next capture, and 3 emerging apps are worth a look. |
+| [23 December 2026](2026-12-23.md) | 10 apps entered the charts for the first time, 7 at least halved their rank, and 5 Indian private companies are worth a look. |
+| [22 December 2026](2026-12-22.md) | First capture of 198 charted apps, including 37 from Indian private companies. Movement signals start with the next capture, and 4 young apps are worth a look. |
