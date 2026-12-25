@@ -1,0 +1,25 @@
+{
+  "charts": {
+    "top-free": {
+      "apps": 100,
+      "captured_at_utc": "2026-12-25T19:55:39Z",
+      "source": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-free/100/apps.json"
+    },
+    "top-paid": {
+      "apps": 100,
+      "captured_at_utc": "2026-12-25T19:55:40Z",
+      "source": "https://rss.marketingtools.apple.com/api/v2/in/apps/top-paid/100/apps.json"
+    }
+  },
+  "country": "in",
+  "date_ist": "2026-12-26",
+  "lookup": {
+    "detail": "",
+    "failed_batches": 0,
+    "not_found": 0,
+    "records_total": 200,
+    "requested": 200,
+    "saved": 200,
+    "status": "ok"
+  }
+}
