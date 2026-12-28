@@ -4,6 +4,7 @@ Each report compares one day's App Store charts with the previous capture, newes
 
 | Date | Headline |
 | --- | --- |
+| [29 December 2026](2026-12-29.md) | 10 apps entered the charts for the first time, 8 at least halved their rank, and 1 Indian private company is worth a look. |
 | [28 December 2026](2026-12-28.md) | 10 apps entered the charts for the first time, 7 at least halved their rank, and 2 Indian private companies are worth a look. |
 | [27 December 2026](2026-12-27.md) | 10 apps entered the charts for the first time, 10 at least halved their rank, and 1 Indian private company is worth a look. |
 | [26 December 2026](2026-12-26.md) | 10 apps entered the charts for the first time, 7 at least halved their rank, and 4 Indian private companies are worth a look. |
